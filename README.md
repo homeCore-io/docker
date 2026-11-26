@@ -15,6 +15,7 @@ Two containers, and that is the whole stack.
 | `ghcr.io/homecore-io/hc-core` | The REST/WebSocket API and the embedded MQTT broker. No UI, no plugins. |
 | `ghcr.io/homecore-io/hc-web-svelte` | The web app — for the household and for running the house. Its server passes `/api/v1/*` and the event stream through to core, and keeps the app's own data (pages, layouts, displays) in its `/data` volume. |
 | `ghcr.io/homecore-io/hc-runtime-python` | Optional. A plugin runtime for plugins written in Python, such as the Assistant. You run it beside the stack or on another machine; see [Plugin runtimes](#plugin-runtimes). |
+| `ghcr.io/homecore-io/hc-runtime-node` | Optional. The same for plugins written for Node.js, such as Matter. Host networking. |
 
 **Plugins are not containers.** Install them from the app's Catalog (Settings ›
 Plugins › Catalog) and core downloads a signed artifact from the [plugin
@@ -74,6 +75,7 @@ files bind-mounts anything that only exists in a checkout.
 | `compose.host.yml` | host | You have Hue, Sonos, WLED, Roku or Ecowitt — or discovery found nothing. |
 | `compose-dev.yml` | bridge | You want the `:dev` tag, built from develop on request. |
 | `compose.runtime-python.yml` | bridge | Add-on, any machine: a runtime for Python plugins. |
+| `compose.runtime-node.yml` | host | Add-on, any machine: a runtime for Node.js plugins (Matter needs host networking). |
 
 The distinction that matters is **discovery**. Hue, Sonos, WLED and Roku find
 devices over mDNS/SSDP, which is multicast — and a Docker bridge network does
@@ -182,13 +184,17 @@ configured, rather than quietly running an open broker;
 
 ## Plugin runtimes
 
-Plugins written in Python run in a runtime container instead of inside core.
-It holds any number of them, each in its own environment, and homeCore places
-plugins on it when you install them from the Catalog.
+Plugins written in Python or for Node.js run in a runtime container instead
+of inside core, one container per language. It holds any number of them, each
+in its own environment, and homeCore places plugins on it when you install
+them from the Catalog.
 
 ```sh
 mkdir runtime-python-data
 docker compose -f compose.runtime-python.yml up -d
+# or, for Node.js plugins:
+mkdir runtime-node-data
+docker compose -f compose.runtime-node.yml up -d
 ```
 
 1. In homeCore, Settings › Plugins › Plugin runtimes › **Add runtime** shows
@@ -253,9 +259,9 @@ instead of discovering and receiving.
 | `:dev` | The develop branch, built **on request** — run `release.yml` from the Actions tab or `gh workflow run release.yml --ref develop`. Mutable, and only as fresh as the last such run. |
 | `:dev-<sha7>` | A specific develop build, immutable. Published by the same manual run. |
 
-`hc-runtime-python` is built from core's repository and released with core, so
-its version tags are core's: the runtime image tagged `0.1.110` is the one core
-v0.1.110 expects.
+`hc-runtime-python` and `hc-runtime-node` are built from core's repository and
+released with core, so their version tags are core's: the runtime image tagged
+`0.1.110` is the one core v0.1.110 expects.
 
 **The three components version independently and their numbers do not agree.**
 core, the app and this repo are each tagged on their own cadence, so `hc-core`
