@@ -1,0 +1,52 @@
+# =============================================================================
+# homeCore — a plugin runtime for Node.js plugins.
+#
+# A runtime is a container you run, on this machine or any other, that holds
+# homeCore plugins written for Node.js (Matter is one). homeCore never starts
+# or stops it, and it is not part of compose.yml: run it beside the stack or
+# somewhere else entirely.
+#
+# Setup:
+#
+#   1. In homeCore: Settings › Plugins › Plugin runtimes › Add runtime, and
+#      choose Node.js. It shows a connection key once. If it also says
+#      runtimes can't reach the broker, choose "Open the broker to the
+#      network" (homeCore restarts).
+#   2. Here:
+#        mkdir runtime-node-data
+#        docker compose -f compose.runtime-node.yml up -d
+#   3. Open http://<this host>:8790, paste the key, choose Connect.
+#
+# Or skip the page: put the key in HC_RUNTIME_KEY below before step 2.
+#
+# Host networking, unlike the Python runtime: Matter and anything else that
+# finds devices with mDNS needs the host's network, IPv6 link-local multicast
+# included. The image has no Node of its own; homeCore sends each plugin the
+# Node it was built for.
+#
+# Docs: https://homecore.io/docs/plugins/runtimes
+# =============================================================================
+
+services:
+  runtime-node:
+    image: ghcr.io/homecore-io/hc-runtime-node:latest
+    container_name: hc-runtime-node
+    restart: unless-stopped
+    pull_policy: always
+    network_mode: host
+    environment:
+      # The connection key from Add runtime. Left unset, paste it on the page.
+      # HC_RUNTIME_KEY: hcrt1.…
+      # Only when the broker is somewhere other than the key's host.
+      # HC_RUNTIME_BROKER_HOST: 192.168.1.20
+      # Shown in homeCore's runtime list.
+      HC_RUNTIME_NETWORK_MODE: host
+      # The page listens on the host directly; change it if 8790 is taken
+      # (a Python runtime on the same machine has it).
+      # HC_RUNTIME_PAGE_PORT: "8791"
+      # HC_RUNTIME_PAGE_URL: http://192.168.1.30:8790
+    volumes:
+      # The key, the installed plugins and their data (a Matter fabric lives
+      # here: back it up). `mkdir runtime-node-data` as yourself is the whole
+      # setup: the entrypoint drops to the folder's owner.
+      - ./runtime-node-data:/var/lib/hc-runtime
