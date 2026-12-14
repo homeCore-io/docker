@@ -1,0 +1,92 @@
+# =============================================================================
+# homeCore — ESPHome's Device Builder, beside homeCore.
+#
+# The Device Builder is ESPHome's own app: it keeps your boards' YAML, compiles
+# it and installs it on the boards. homeCore's ESPHome plugin reads it to add
+# boards without copying keys (the plugin's page: "Use ESPHome's Device
+# Builder"). It is not part of homeCore and not needed to use ESPHome boards:
+# a board can be added by its address and key instead.
+#
+# Setup:
+#
+#   1. Here, in a .env file beside this one (never committed):
+#        ESPHOME_USERNAME=admin
+#        ESPHOME_PASSWORD=<a long random password>
+#      and:
+#        mkdir esphome-config
+#        docker compose -f compose.esphome.yml up -d
+#   2. Open http://<this host>:6052 and sign in.
+#   3. In homeCore, on the ESPHome plugin's page: give http://<this host>:6052
+#      and the same username and password, then choose "Use ESPHome's Device
+#      Builder". The address must be one the Python plugin runtime reaches.
+#
+# Installing on a board over USB from the browser ("Plug into this computer")
+# needs the page over HTTPS: Chrome offers USB to https:// pages and localhost
+# only. For that, also run the https profile:
+#
+#   4. In .env:  ESPHOME_HTTPS_HOST=<this host's LAN address or name>
+#        mkdir esphome-https
+#        docker compose -f compose.esphome.yml --profile https up -d
+#   5. Open https://<ESPHOME_HTTPS_HOST>:6443. The certificate is made by the
+#      https service itself, so Chrome warns the first time: Advanced ›
+#      Proceed, and USB works. To stop the warning, trust its root on the
+#      computer you flash from: esphome-https/caddy/pki/authorities/local/
+#      root.crt (macOS: open it in Keychain Access, set it to Always Trust).
+#
+# Updates after the first install go over Wi-Fi from either address.
+#
+# Docs: https://homecore.io/docs/plugins/esphome#esphomes-device-builder
+# =============================================================================
+
+services:
+  esphome:
+    image: esphome/esphome:2026.11.3
+    container_name: esphome
+    restart: unless-stopped
+    # Host networking, as ESPHome recommends: it sees boards announce
+    # themselves (mDNS) to show them online and to install over Wi-Fi by name.
+    # It listens on 6052.
+    network_mode: host
+    environment:
+      # Required. Without a password anyone on the network could read every
+      # board's YAML (API keys and Wi-Fi password included) and flash them.
+      # homeCore's ESPHome plugin signs in with these.
+      ESPHOME_USERNAME: ${ESPHOME_USERNAME:?set ESPHOME_USERNAME in .env}
+      ESPHOME_PASSWORD: ${ESPHOME_PASSWORD:?set ESPHOME_PASSWORD in .env}
+      # Shows a board online by pinging its address, which also works for
+      # boards that don't announce themselves.
+      ESPHOME_DASHBOARD_USE_PING: "true"
+    volumes:
+      # Your boards' YAML and secrets.yaml. Back this up.
+      - ./esphome-config:/config
+      # Compilers and libraries downloaded on the first build (about 1 GB);
+      # kept so later builds don't fetch them again.
+      - esphome-cache:/cache
+
+  # HTTPS in front of the Device Builder, for installing over USB from the
+  # browser. Only with --profile https.
+  esphome-https:
+    profiles: [https]
+    image: caddy:2
+    container_name: esphome-https
+    restart: unless-stopped
+    network_mode: host
+    depends_on: [esphome]
+    # Serves https://<ESPHOME_HTTPS_HOST>:6443 with a certificate from its own
+    # authority (--internal-certs), and passes everything to the Device
+    # Builder on 6052, its WebSocket included. No redirect on port 80.
+    command:
+      - caddy
+      - reverse-proxy
+      - --from
+      - https://${ESPHOME_HTTPS_HOST:-}:6443
+      - --to
+      - localhost:6052
+      - --internal-certs
+      - --disable-redirects
+    volumes:
+      # The authority and its certificates: root.crt is what to trust.
+      - ./esphome-https:/data
+
+volumes:
+  esphome-cache:

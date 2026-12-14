@@ -76,6 +76,7 @@ files bind-mounts anything that only exists in a checkout.
 | `compose-dev.yml` | bridge | You want the `:dev` tag, built from develop on request. |
 | `compose.runtime-python.yml` | bridge | Add-on, any machine: a runtime for Python plugins. |
 | `compose.runtime-node.yml` | host | Add-on, any machine: a runtime for Node.js plugins (Matter needs host networking). |
+| `compose.esphome.yml` | host | Add-on: ESPHome's Device Builder, to keep, build and flash your ESPHome boards' YAML. |
 
 The distinction that matters is **discovery**. Hue, Sonos, WLED and Roku find
 devices over mDNS/SSDP, which is multicast — and a Docker bridge network does
@@ -206,6 +207,42 @@ The runtime can be on the same machine as the stack or a different one. It
 reaches homeCore at the address saved with the key and the broker on 1883 of
 the same host. The [runtime docs](https://homecore.io/docs/plugins/runtimes)
 cover the settings, Reset login and Remove.
+
+## ESPHome's Device Builder
+
+ESPHome's own app, for your boards' YAML: it compiles it and installs it on
+the boards. homeCore's ESPHome plugin reads it to add boards without copying
+keys. Optional: a board can be added by its address and key instead.
+
+```sh
+# .env beside the compose file:
+#   ESPHOME_USERNAME=admin
+#   ESPHOME_PASSWORD=<a long random password>
+mkdir esphome-config
+docker compose -f compose.esphome.yml up -d
+```
+
+It needs a password: without one, anyone on the network could read every
+board's keys and Wi-Fi password and flash them. Open `http://<host>:6052` and
+sign in. On the ESPHome plugin's page in homeCore, give that address with the
+same username and password.
+
+**Flashing a new board over USB from the browser** needs HTTPS (Chrome offers
+USB only to `https://` pages and `localhost`). The `https` profile adds that
+on port 6443, with a certificate it makes:
+
+```sh
+# .env: ESPHOME_HTTPS_HOST=<this host's LAN address or name>
+mkdir esphome-https
+docker compose -f compose.esphome.yml --profile https up -d
+```
+
+Open `https://<ESPHOME_HTTPS_HOST>:6443` and pass Chrome's certificate
+warning (Advanced › Proceed); USB then works. To stop the warning, trust its
+root on the computer you flash from,
+`esphome-https/caddy/pki/authorities/local/root.crt` (macOS: Keychain Access,
+Always Trust). See the
+[ESPHome docs](https://homecore.io/docs/plugins/esphome#esphomes-device-builder).
 
 ## Troubleshooting
 

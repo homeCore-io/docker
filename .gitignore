@@ -4,6 +4,11 @@ homecore-data/
 homecore-data-dev/
 hc-*-data/
 hc-*-data-dev/
+runtime-*-data/
+# ESPHome's Device Builder (compose.esphome.yml): boards' YAML and secrets,
+# and the HTTPS front's certificate authority.
+esphome-config/
+esphome-https/
 
 # Legacy paths from the dual-volume era — kept ignored so existing
 # operator checkouts that still have these dirs don't see noise.
