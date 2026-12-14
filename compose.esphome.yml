@@ -16,9 +16,11 @@
 #        mkdir esphome-config
 #        docker compose -f compose.esphome.yml up -d
 #   2. Open http://<this host>:6052 and sign in.
-#   3. In homeCore, on the ESPHome plugin's page: give http://<this host>:6052
-#      and the same username and password, then choose "Use ESPHome's Device
-#      Builder". The address must be one the Python plugin runtime reaches.
+#   3. In homeCore, on the ESPHome plugin's page: give the same username and
+#      password, then choose "Use ESPHome's Device Builder". When homeCore's
+#      Python plugin runtime runs on this machine (host networking, as
+#      compose.runtime-python.yml has it), the page fills in the address,
+#      http://127.0.0.1:6052. From another machine, give http://<this host>:6052.
 #
 # Installing on a board over USB from the browser ("Plug into this computer")
 # needs the page over HTTPS: Chrome offers USB to https:// pages and localhost
@@ -35,6 +37,16 @@
 #
 # Updates after the first install go over Wi-Fi from either address.
 #
+# With the https profile, the plain address is only needed by homeCore's
+# plugin. If the Python runtime runs on this machine, keep it off the network,
+# so the password is never sent there unencrypted:
+#
+#   6. In .env:  ESPHOME_LISTEN=127.0.0.1
+#      docker compose -f compose.esphome.yml --profile https up -d
+#
+#   The browser then uses https://<ESPHOME_HTTPS_HOST>:6443 only, and the
+#   plugin http://127.0.0.1:6052.
+#
 # Docs: https://homecore.io/docs/plugins/esphome#esphomes-device-builder
 # =============================================================================
 
@@ -47,6 +59,16 @@ services:
     # themselves (mDNS) to show them online and to install over Wi-Fi by name.
     # It listens on 6052.
     network_mode: host
+    # Where it listens: every address unless ESPHOME_LISTEN says otherwise
+    # (127.0.0.1 keeps it to this machine; see step 6). Its remote-build link
+    # (6055) follows the same setting.
+    command:
+      - dashboard
+      - --host
+      - ${ESPHOME_LISTEN:-0.0.0.0}
+      - --remote-build-host
+      - ${ESPHOME_LISTEN:-0.0.0.0}
+      - /config
     environment:
       # Required. Without a password anyone on the network could read every
       # board's YAML (API keys and Wi-Fi password included) and flash them.
