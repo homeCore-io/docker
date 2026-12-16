@@ -92,7 +92,9 @@ services:
   # browser. Only with --profile https.
   esphome-https:
     profiles: [https]
-    image: caddy:2
+    # Google's mirror of Docker Hub: the same image, without Docker Hub's pull
+    # limits. If the mirror is unreachable, use caddy:2.
+    image: mirror.gcr.io/library/caddy:2
     container_name: esphome-https
     restart: unless-stopped
     network_mode: host
