@@ -52,7 +52,10 @@
 
 services:
   esphome:
-    image: esphome/esphome:2026.11.3
+    # ESPHome's own copy on GitHub's registry: the same image as Docker
+    # Hub's esphome/esphome:2026.11.3, without Docker Hub's pull limits.
+    # If GitHub's registry is unreachable, use esphome/esphome:2026.11.3.
+    image: ghcr.io/esphome/esphome:2026.11.3
     container_name: esphome
     restart: unless-stopped
     # Host networking, as ESPHome recommends: it sees boards announce
