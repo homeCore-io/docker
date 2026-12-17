@@ -110,6 +110,10 @@ services:
       # More names or addresses for the self-signed certificate, comma
       # separated: a name your router gives this machine, an IPv6 address.
       HC_ADDRESSES: ${HC_ADDRESSES:-}
+      # More ports with the same certificate, each to its own address, comma
+      # separated: 6443=127.0.0.1:6052 is ESPHome's Device Builder
+      # (compose.esphome.yml).
+      HC_PROXY_ROUTES: ${HC_PROXY_ROUTES:-}
       # dns: Let's Encrypt for HC_DOMAIN, proved through your DNS provider:
       # cloudflare, duckdns, desec, porkbun (HC_DNS_SECRET too) or route53
       # (add AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_REGION here).

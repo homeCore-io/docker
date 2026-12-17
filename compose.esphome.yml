@@ -24,28 +24,33 @@
 #
 # Installing on a board over USB from the browser ("Plug into this computer")
 # needs the page over HTTPS: Chrome offers USB to https:// pages and localhost
-# only. For that, also run the https profile:
+# only. homeCore's https proxy (the `proxy` service in compose.yml) serves it,
+# with the same certificate as homeCore's app:
 #
-#   4. In .env:  ESPHOME_HTTPS_HOST=<this host's LAN address or name>
-#        mkdir esphome-https
-#        docker compose -f compose.esphome.yml --profile https up -d
-#   5. Open https://<ESPHOME_HTTPS_HOST>:6443. The certificate is made by the
-#      https service itself, so Chrome warns the first time: Advanced ›
-#      Proceed, and USB works. To stop the warning, trust its root on the
-#      computer you flash from: esphome-https/caddy/pki/authorities/local/
-#      root.crt (macOS: open it in Keychain Access, set it to Always Trust).
+#   4. In the .env beside compose.yml:  HC_PROXY_ROUTES=6443=127.0.0.1:6052
+#      and there:  docker compose up -d
+#   5. Open https://<this host>:6443. With homeCore's own (self-signed)
+#      certificate the browser warns until the computer trusts it, as for the
+#      app: https://homecore.io/docs/getting-started/https
+#
+# If the Device Builder runs on another machine than homeCore, give its
+# address instead of 127.0.0.1 and open https://<homeCore's machine>:6443.
 #
 # Updates after the first install go over Wi-Fi from either address.
 #
-# With the https profile, the plain address is only needed by homeCore's
-# plugin. If the Python runtime runs on this machine, keep it off the network,
+# With https, the plain address is only needed by homeCore's plugin. If the
+# Python runtime and the proxy run on this machine, keep it off the network,
 # so the password is never sent there unencrypted:
 #
 #   6. In .env:  ESPHOME_LISTEN=127.0.0.1
-#      docker compose -f compose.esphome.yml --profile https up -d
+#      docker compose -f compose.esphome.yml up -d
 #
-#   The browser then uses https://<ESPHOME_HTTPS_HOST>:6443 only, and the
-#   plugin http://127.0.0.1:6052.
+#   The browser then uses https://<this host>:6443 only, and the plugin
+#   http://127.0.0.1:6052.
+#
+# Before homeCore's proxy, this file had its own (the https profile). If you
+# ran it: docker rm -f esphome-https, as it holds port 6443, and the
+# esphome-https folder can go.
 #
 # Docs: https://homecore.io/docs/plugins/esphome#esphomes-device-builder
 # =============================================================================
@@ -87,33 +92,6 @@ services:
       # Compilers and libraries downloaded on the first build (about 1 GB);
       # kept so later builds don't fetch them again.
       - esphome-cache:/cache
-
-  # HTTPS in front of the Device Builder, for installing over USB from the
-  # browser. Only with --profile https.
-  esphome-https:
-    profiles: [https]
-    # Google's mirror of Docker Hub: the same image, without Docker Hub's pull
-    # limits. If the mirror is unreachable, use caddy:2.
-    image: mirror.gcr.io/library/caddy:2
-    container_name: esphome-https
-    restart: unless-stopped
-    network_mode: host
-    depends_on: [esphome]
-    # Serves https://<ESPHOME_HTTPS_HOST>:6443 with a certificate from its own
-    # authority (--internal-certs), and passes everything to the Device
-    # Builder on 6052, its WebSocket included. No redirect on port 80.
-    command:
-      - caddy
-      - reverse-proxy
-      - --from
-      - https://${ESPHOME_HTTPS_HOST:-}:6443
-      - --to
-      - localhost:6052
-      - --internal-certs
-      - --disable-redirects
-    volumes:
-      # The authority and its certificates: root.crt is what to trust.
-      - ./esphome-https:/data
 
 volumes:
   esphome-cache:
