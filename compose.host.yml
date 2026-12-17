@@ -1,7 +1,7 @@
 # =============================================================================
 # homeCore — the stack, on host networking.
 #
-# Same two containers as compose.yml. The difference is `network_mode: host`,
+# Same containers as compose.yml. The difference is `network_mode: host`,
 # and the reason is discovery.
 #
 # Hue, Sonos, WLED and Roku find devices with mDNS and SSDP — multicast, which
@@ -83,5 +83,53 @@ services:
     volumes:
       - app-data:/data
 
+  # https in front of the app: https://<this host>:8443. Caddy, with a
+  # certificate from the start. By default homeCore makes its own (self-signed)
+  # for this machine's name and addresses: browsers warn until a device trusts
+  # it, and https://<this host>:8443/.well-known/homecore/certificate.crt is
+  # the file to trust. For a certificate every device trusts without asking,
+  # set a domain and a DNS provider below (Let's Encrypt, renewed on its own).
+  # The app's own port stays open, so http://<this host>:3001 keeps working.
+  # https://homecore.io/docs/getting-started/https
+  proxy:
+    image: ghcr.io/homecore-io/hc-proxy:latest
+    container_name: hc-proxy
+    restart: unless-stopped
+    pull_policy: always
+    depends_on:
+      - app
+    # Host networking: it sees this machine's name and addresses, which the
+    # certificate it makes holds, and makes a new one when they change. It
+    # reaches the app at the app's port on this machine.
+    network_mode: host
+    environment:
+      HC_UPSTREAM: 127.0.0.1:${HC_WEB_PORT:-3001}
+      HC_HTTPS_PORT: ${HC_HTTPS_PORT:-8443}
+      # self-signed (default), dns, http or files.
+      HC_TLS_MODE: ${HC_TLS_MODE:-self-signed}
+      # More names or addresses for the self-signed certificate, comma
+      # separated: a name your router gives this machine, an IPv6 address.
+      HC_ADDRESSES: ${HC_ADDRESSES:-}
+      # dns: Let's Encrypt for HC_DOMAIN, proved through your DNS provider:
+      # cloudflare, duckdns, desec, porkbun (HC_DNS_SECRET too) or route53
+      # (add AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_REGION here).
+      # HC_DOMAIN can point at this machine's home address.
+      HC_DOMAIN: ${HC_DOMAIN:-}
+      HC_DNS_PROVIDER: ${HC_DNS_PROVIDER:-}
+      HC_DNS_TOKEN: ${HC_DNS_TOKEN:-}
+      HC_DNS_SECRET: ${HC_DNS_SECRET:-}
+      # Optional: Let's Encrypt writes here about a certificate it can't renew.
+      HC_ACME_EMAIL: ${HC_ACME_EMAIL:-}
+      # http: Let's Encrypt over port 80, which the internet must reach.
+      HC_HTTP_PORT: ${HC_HTTP_PORT:-80}
+      # files: your own certificate and key, mounted below, renewed by you.
+      HC_CERT_FILE: ${HC_CERT_FILE:-}
+      HC_KEY_FILE: ${HC_KEY_FILE:-}
+    volumes:
+      # The certificates, and Caddy's account with Let's Encrypt.
+      - proxy-data:/data
+      # files: - ./certs:/certs:ro  with HC_CERT_FILE=/certs/<name>.crt
+
 volumes:
   app-data:
+  proxy-data:
