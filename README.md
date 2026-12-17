@@ -53,8 +53,16 @@ curl -fsSL https://raw.githubusercontent.com/homeCore-io/docker/main/compose.hos
 
 Cloning the repository works the same way, if you'd rather have every file.
 
-Open `http://<host-ip>:3001`, log in with `admin` and that password, then go to
-Settings › Plugins › Catalog and install what your hardware needs.
+Open `https://<host-ip>:8443`, log in with `admin` and that password, then go
+to Settings › Plugins › Catalog and install what your hardware needs.
+
+The `proxy` container serves https there with a certificate homeCore makes for
+itself, so the browser warns the first time: check the fingerprint against
+`docker logs hc-proxy 2>&1 | grep fingerprint` and go on, or trust the
+certificate on each device. For a certificate every device trusts, set a
+domain and a DNS provider in `.env` (Let's Encrypt, renewed on its own). See
+[HTTPS](https://homecore.io/docs/getting-started/https).
+`http://<host-ip>:3001` keeps working too.
 
 ### Deploying through a stack manager
 
@@ -228,21 +236,18 @@ sign in. On the ESPHome plugin's page in homeCore, give that address with the
 same username and password.
 
 **Flashing a new board over USB from the browser** needs HTTPS (Chrome offers
-USB only to `https://` pages and `localhost`). The `https` profile adds that
-on port 6443, with a certificate it makes:
+USB only to `https://` pages and `localhost`). homeCore's https proxy serves
+it on port 6443, with the same certificate as the app. In the `.env` beside
+`compose.yml`:
 
 ```sh
-# .env: ESPHOME_HTTPS_HOST=<this host's LAN address or name>
-mkdir esphome-https
-docker compose -f compose.esphome.yml --profile https up -d
+HC_PROXY_ROUTES=6443=127.0.0.1:6052
 ```
 
-Open `https://<ESPHOME_HTTPS_HOST>:6443` and pass Chrome's certificate
-warning (Advanced › Proceed); USB then works. To stop the warning, trust its
-root on the computer you flash from,
-`esphome-https/caddy/pki/authorities/local/root.crt` (macOS: Keychain Access,
-Always Trust). See the
-[ESPHome docs](https://homecore.io/docs/plugins/esphome#esphomes-device-builder).
+then `docker compose up -d` and open `https://<host>:6443`. See the
+[ESPHome docs](https://homecore.io/docs/plugins/esphome#https-in-front-of-the-device-builder).
+If you ran this file's old `https` profile, `docker rm -f esphome-https`
+first: it holds port 6443.
 
 ## Troubleshooting
 
